@@ -1,0 +1,11 @@
+data/
+import/
+config.json
+.runtime/
+ai/*.bin
+ai/AIテスト結果.txt
+.DS_Store
+
+# レシート画像を公開しない
+/ai/test/receipt1.jpg
+/ai/test/receipt2.jpg

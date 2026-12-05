@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>招待コードで町に入る｜ビューHQ</title><link rel="stylesheet" href="/ui.css"></head><body>
+<div class="panel narrow" style="margin-top:10vh">
+  <div class="ph">招待コードで町に入る</div>
+  <form class="pb" id="f1">
+    <label class="f">招待コード<input name="code" required autocomplete="one-time-code" autocapitalize="characters" placeholder="例：AB12-CD34" style="font-size:22px;letter-spacing:.1em;text-transform:uppercase"></label>
+    <div class="msg err" id="msg1" role="alert"></div>
+    <button class="g" style="width:100%">次へ</button>
+    <p class="note">招待コードは、会社の持ち主（代表）や管理している人から受け取ってください。1回使うと使えなくなります。</p>
+  </form>
+  <form class="pb" id="f2" hidden>
+    <p id="who" style="font-size:18px"></p>
+    <label class="f">自分で決めるID（半角英数字）<input name="loginId" autocomplete="username" required pattern="[A-Za-z0-9_.@-]{3,40}"></label>
+    <label class="f">パスワード（8文字以上）<input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
+    <label class="f">パスワード（もう一度）<input name="password2" type="password" autocomplete="new-password" required minlength="8"></label>
+    <div class="msg err" id="msg2" role="alert"></div>
+    <button class="g" style="width:100%">町に入る</button>
+  </form>
+</div>
+<script>
+{
+const f1=document.getElementById('f1'),f2=document.getElementById('f2');let code='';
+const post=async(u,o)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'うまくいきませんでした');return j};
+const q=new URLSearchParams(location.search).get('code');if(q)f1.code.value=q;
+f1.addEventListener('submit',async e=>{e.preventDefault();const m=document.getElementById('msg1');m.textContent='';const b=f1.querySelector('button');b.disabled=true;
+ try{code=f1.code.value.trim();const j=await post('/api/join/check',{code});document.getElementById('who').textContent=j.name+'さん（'+j.position+'）として町に入ります。ログインに使うIDとパスワードを決めてください。';f1.hidden=true;f2.hidden=false;f2.loginId.focus()}
+ catch(err){m.textContent=err.message}finally{b.disabled=false}});
+f2.addEventListener('submit',async e=>{e.preventDefault();const m=document.getElementById('msg2');m.textContent='';if(f2.password.value!==f2.password2.value){m.textContent='パスワードが2回とも同じになっていません';return}
+ const b=f2.querySelector('button');b.disabled=true;
+ try{await post('/api/join',{code,loginId:f2.loginId.value.trim(),password:f2.password.value});location.href='/'}
+ catch(err){m.textContent=err.message}finally{b.disabled=false}});
+}
+</script></body></html>

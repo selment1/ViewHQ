@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>初期設定｜ビューHQ</title><link rel="stylesheet" href="/ui.css"></head><body>
+<div class="panel" style="margin-top:6vh">
+  <div class="ph">町をつくる（初期設定）</div>
+  <form class="pb" id="f">
+    <p>この画面は最初の1回だけ出ます。あなたが「持ち主（代表）」になります。</p>
+    <label class="f">会社名<input name="companyName" required maxlength="40" placeholder="株式会社〇〇"></label>
+    <label class="f">あなたの名前（町の住民の名前になります）<input name="ownerName" required maxlength="20"></label>
+    <div class="g2">
+      <label class="f">ログインID<input name="loginId" required maxlength="40" autocomplete="username"></label>
+      <label class="f">パスワード（8文字以上）<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+    </div>
+    <label class="f">パスワード（もう一度）<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label>
+    <h2>今までのデータを取り込む</h2>
+    <label class="f">取り込むデータ<select name="importFile" id="imp"><option value="">取り込まない（まっさらな町から始める）</option></select></label>
+    <p class="note">「import」フォルダに入っているデータの書き出しファイルを選べます。住民の中にあなたと同じ名前の人がいれば、その住民があなたになります。</p>
+    <div class="msg err" id="msg" role="alert"></div>
+    <button class="g" style="width:100%">町をつくる</button>
+  </form>
+</div>
+<script>
+{
+const f=document.getElementById('f'),msg=document.getElementById('msg'),imp=document.getElementById('imp');
+fetch('/api/setup/info').then(r=>r.json()).then(j=>{if(j.setup){location.href='/login.html';return}(j.importFiles||[]).forEach((n,i)=>{const o=document.createElement('option');o.value=n;o.textContent=n;imp.appendChild(o);if(i===0)o.selected=true})});
+f.addEventListener('submit',async e=>{e.preventDefault();msg.textContent='';
+ if(f.password.value!==f.password2.value){msg.textContent='パスワードが一致しません';return}
+ const b=f.querySelector('button');b.disabled=true;
+ try{const r=await fetch('/api/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({companyName:f.companyName.value.trim(),ownerName:f.ownerName.value.trim(),loginId:f.loginId.value.trim(),password:f.password.value,importFile:imp.value})});const j=await r.json();
+  if(!r.ok){msg.textContent=j.error||'うまくいきませんでした';return}location.href='/'}
+ catch(err){msg.textContent='サーバーにつながりません'}finally{b.disabled=false}});
+}
+</script></body></html>

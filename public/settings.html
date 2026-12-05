@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>設定・アカウント｜ビューHQ</title><link rel="stylesheet" href="/ui.css"></head><body>
+<div style="width:min(640px,100%)">
+<div class="row" style="margin-bottom:12px"><a class="btn" href="/">町に戻る</a><button class="r" id="logout" type="button">ログアウト</button></div>
+
+<div class="panel" id="password">
+  <div class="ph">あなたのアカウント</div>
+  <div class="pb">
+    <div class="msg ok" id="must" hidden>最初に、自分だけが知っている新しいパスワードを設定してください。</div>
+    <div class="card"><div class="t" id="meName"></div><div class="note" id="meInfo"></div><div id="mePerms" style="margin-top:6px"></div></div>
+    <h2>パスワードを変える</h2>
+    <form id="pw">
+      <label class="f">今のパスワード<input name="old" type="password" required autocomplete="current-password"></label>
+      <div class="g2">
+        <label class="f">新しいパスワード（8文字以上）<input name="new" type="password" required minlength="8" autocomplete="new-password"></label>
+        <label class="f">新しいパスワード（もう一度）<input name="new2" type="password" required minlength="8" autocomplete="new-password"></label>
+      </div>
+      <div class="msg" id="pwMsg" role="status"></div>
+      <button class="g">パスワードを変える</button>
+    </form>
+  </div>
+</div>
+
+<div class="panel" id="modeP" hidden>
+  <div class="ph">町の開き方（接続モード）</div>
+  <div class="pb">
+    <div class="card"><div class="t" id="modeNow"></div><div class="note">この町を開けるアドレス：</div><div id="modeUrls"></div></div>
+    <div id="modeEdit" hidden>
+      <label class="f">モードを変える<select id="modeSel"></select></label>
+      <p class="note">社内限定：同じ社内ネットワーク（Wi-Fi・有線）の端末だけが開けます。<br>どこからでも：このMacで Cloudflare Tunnel を動かすと、社外からもログインして開けます（手順は「はじめにお読みください.md」）。</p>
+      <div class="msg" id="modeMsg" role="status"></div>
+      <button class="y" type="button" id="modeSave">モードを保存する</button>
+    </div>
+  </div>
+</div>
+
+<div class="panel" id="admin" hidden>
+  <div class="ph">アカウント管理</div>
+  <div class="pb">
+    <h2>社員を登録する</h2>
+    <form id="create">
+      <div class="g2">
+        <label class="f">名前<input name="name" required maxlength="20"></label>
+        <label class="f">ログインID<input name="loginId" required maxlength="40" autocomplete="off"></label>
+        <label class="f">仮パスワード（8文字以上）<input name="password" required minlength="8" autocomplete="off"></label>
+        <label class="f">ポジション<select name="positionId" id="cPos"></select></label>
+        <label class="f">住民<select name="memberId" id="cMem"></select></label>
+        <label class="f">役割（新しく住民を作るとき）<input name="role" maxlength="30" placeholder="マーケティング など"></label>
+      </div>
+      <div class="row"><button type="button" class="s y" id="gen">仮パスワードを作る</button></div>
+      <div class="msg" id="cMsg" role="status"></div>
+      <button class="g">登録する</button>
+      <p class="note">登録した人は、最初のログインのときに自分でパスワードを決め直します。仮パスワードは本人に直接伝えてください。</p>
+    </form>
+    <h2>登録済みのアカウント</h2>
+    <div id="accs"></div>
+  </div>
+</div>
+
+<div class="panel" id="positions" hidden>
+  <div class="ph">ポジションと権限</div>
+  <div class="pb">
+    <p class="note">ポジションごとにできることを決めます。持ち主（代表）はすべてできて、変えられません。</p>
+    <div id="pos"></div>
+    <button class="g" type="button" id="addPos">ポジションを新しく作る</button>
+  </div>
+</div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const h=(tag,attrs,...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs||{})){if(k==='text')e.textContent=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,'');else if(v!==false&&v!=null)e.setAttribute(k,v)}kids.flat().forEach(c=>e.append(c instanceof Node?c:document.createTextNode(String(c))));return e};
+async function api(url,body){const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});if(r.status===401){location.href='/login.html';throw new Error('login')}const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'うまくいきませんでした');return j}
+const say=(el,t,ok)=>{el.textContent=t;el.className='msg '+(ok?'ok':'err')};
+let ME,LIST,MEMBERS={};
+async function load(){
+ ME=await api('/api/me');
+ $('#meName').textContent=ME.account.name;
+ $('#meInfo').textContent='ID：'+ME.account.loginId+' ・ ポジション：'+ME.position.name;
+ $('#mePerms').replaceChildren(...Object.entries(ME.permLabels).map(([k,l])=>h('span',{class:'tag'+(ME.position.perms[k]?'':' off'),style:'margin:2px'},(ME.position.perms[k]?'○ ':'― ')+l)));
+ $('#must').hidden=!ME.account.mustChangePw;
+ $('#modeP').hidden=false;$('#modeNow').textContent='今のモード：'+(ME.modes[ME.mode]||ME.mode);$('#modeUrls').replaceChildren(...(ME.urls||[]).map(u=>h('div',{},u)));
+ if(ME.position.id==='owner'){$('#modeEdit').hidden=false;$('#modeSel').replaceChildren(...Object.entries(ME.modes).map(([k,l])=>h('option',{value:k,selected:k===ME.mode},l)))}
+ if(!ME.position.perms.accounts_manage)return;
+ $('#admin').hidden=false;$('#positions').hidden=false;
+ LIST=await api('/api/admin/list');
+ const data=await api('/api/data');MEMBERS={};for(const [k,v] of Object.entries(data.docs))if(k.startsWith('members/')&&!v.left)MEMBERS[k.slice(8)]=v;
+ renderCreate();renderAccounts();renderPositions();
+}
+const posList=()=>Object.entries(LIST.positions).sort((a,b)=>(a[1].order||0)-(b[1].order||0));
+const linked=()=>new Set(LIST.accounts.map(a=>a.memberId).filter(Boolean));
+function renderCreate(){
+ $('#cPos').replaceChildren(...posList().map(([id,p])=>h('option',{value:id,selected:id==='member'},p.name)));
+ const used=linked();
+ $('#cMem').replaceChildren(h('option',{value:''},'新しく住民を作る'),...Object.entries(MEMBERS).filter(([id])=>!used.has(id)).map(([id,m])=>h('option',{value:id},'今いる住民：'+m.name)));
+}
+function renderAccounts(){
+ const used=linked();
+ $('#accs').replaceChildren(...LIST.accounts.map(a=>{
+  const msg=h('div',{class:'msg',role:'status'});
+  const pos=h('select',{'aria-label':a.name+'のポジション'},...posList().map(([id,p])=>h('option',{value:id,selected:id===a.positionId},p.name)));
+  const mem=h('select',{'aria-label':a.name+'の住民'},h('option',{value:''},'住民とつながっていない'),...Object.entries(MEMBERS).filter(([id])=>id===a.memberId||!used.has(id)).map(([id,m])=>h('option',{value:id,selected:id===a.memberId},m.name)));
+  const upd=async(b,okText)=>{try{await api('/api/admin/account/update',Object.assign({id:a.id},b));say(msg,okText,true);LIST=await api('/api/admin/list');renderAccounts();renderCreate()}catch(e){say(msg,e.message)}};
+  pos.addEventListener('change',()=>upd({positionId:pos.value},'ポジションを変えました'));
+  mem.addEventListener('change',()=>upd({memberId:mem.value},'住民とのつながりを変えました'));
+  const reset=h('button',{type:'button',class:'s y',onclick:()=>{const pw=genPw();upd({resetPassword:pw},'仮パスワードを '+pw+' にしました。本人に伝えてください')}},'パスワードを再発行');
+  const act=h('button',{type:'button',class:'s '+(a.active?'r':'g'),onclick:()=>{if(a.active&&act.dataset.arm!=='1'){act.dataset.arm='1';act.textContent='もう一度押すと止めます';return}upd({active:!a.active},a.active?'アカウントを止めました':'アカウントを使えるようにしました')}},a.active?'アカウントを止める':'使えるようにする');
+  return h('div',{class:'card'},h('div',{class:'t'},a.name+(a.active?'':'（停止中）')),h('div',{class:'note'},'ID：'+a.loginId+(a.mustChangePw?' ・ まだ最初のパスワード変更をしていません':'')),
+   h('div',{class:'g2',style:'margin-top:6px'},h('label',{class:'f'},'ポジション',pos),h('label',{class:'f'},'住民',mem)),h('div',{class:'row'},reset,act),msg)}));
+}
+function renderPositions(){
+ $('#pos').replaceChildren(...posList().map(([id,p])=>posCard(id,p)));
+}
+function posCard(id,p){
+ const isOwner=id==='owner',msg=h('div',{class:'msg',role:'status'}),name=h('input',{value:p.name,maxlength:20,disabled:isOwner,'aria-label':'ポジション名'});
+ const boxes=Object.entries(LIST.permLabels).map(([k,l])=>{const c=h('input',{type:'checkbox',checked:isOwner||!!(p.perms||{})[k],disabled:isOwner});c.dataset.k=k;return [c,h('span',{},l)]});
+ const save=h('button',{type:'button',class:'s g',hidden:isOwner,onclick:async()=>{const perms={};boxes.forEach(([c])=>{perms[c.dataset.k]=c.checked});try{const j=await api('/api/admin/position/save',{id:id.startsWith('new')?'':id,name:name.value.trim(),perms});say(msg,'保存しました',true);LIST=await api('/api/admin/list');renderPositions();renderCreate();renderAccounts()}catch(e){say(msg,e.message)}}},'保存する');
+ const del=h('button',{type:'button',class:'s r',hidden:isOwner||id.startsWith('new'),onclick:async()=>{if(del.dataset.arm!=='1'){del.dataset.arm='1';del.textContent='もう一度押すと消します';return}try{await api('/api/admin/position/delete',{id});LIST=await api('/api/admin/list');renderPositions();renderCreate()}catch(e){say(msg,e.message)}}},'このポジションを消す');
+ return h('div',{class:'card'},h('label',{class:'f'},'ポジション名',name),h('div',{class:'perm'},...boxes.flat()),h('div',{class:'row',style:'margin-top:8px'},save,del),msg);
+}
+function genPw(){const c='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';const a=new Uint32Array(10);crypto.getRandomValues(a);return Array.from(a,x=>c[x%c.length]).join('')}
+$('#modeSave').addEventListener('click',async()=>{try{await api('/api/admin/mode',{mode:$('#modeSel').value});say($('#modeMsg'),'保存しました。町のサーバーを一度止めて（Ctrl + C）、もう一度起動すると切り替わります。',true)}catch(e){say($('#modeMsg'),e.message)}});
+$('#gen').addEventListener('click',()=>{$('#create').password.value=genPw()});
+$('#addPos').addEventListener('click',()=>{$('#pos').append(posCard('new'+Date.now(),{name:'新しいポジション',perms:{}}))});
+$('#create').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button.g:last-of-type');
+ try{await api('/api/admin/account/create',{name:f.name.value.trim(),loginId:f.loginId.value.trim(),password:f.password.value,positionId:f.positionId.value,memberId:f.memberId.value,role:f.role.value.trim()});say($('#cMsg'),f.name.value+'さんを登録しました。ID：'+f.loginId.value+' ／ 仮パスワード：'+f.password.value+' を本人に伝えてください',true);f.reset();LIST=await api('/api/admin/list');const data=await api('/api/data');MEMBERS={};for(const [k,v] of Object.entries(data.docs))if(k.startsWith('members/')&&!v.left)MEMBERS[k.slice(8)]=v;renderCreate();renderAccounts()}
+ catch(err){say($('#cMsg'),err.message)}});
+$('#pw').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.new.value!==f.new2.value){say($('#pwMsg'),'新しいパスワードが一致しません');return}
+ try{await api('/api/password',{old:f.old.value,new:f.new.value});f.reset();say($('#pwMsg'),'パスワードを変えました',true);if(ME.account.mustChangePw)setTimeout(()=>location.href='/',800)}catch(err){say($('#pwMsg'),err.message)}});
+$('#logout').addEventListener('click',async()=>{await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});location.href='/login.html'});
+load().catch(e=>{if(e.message!=='login')document.body.prepend(h('p',{class:'msg err'},e.message))});
+}
+</script></body></html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ログイン｜ビューHQ</title><link rel="stylesheet" href="/ui.css"></head><body>
+<div class="panel narrow" style="margin-top:12vh">
+  <div class="ph">町に入る</div>
+  <form class="pb" id="f">
+    <label class="f">ID<input name="loginId" autocomplete="username" required></label>
+    <label class="f">パスワード<input name="password" type="password" autocomplete="current-password" required></label>
+    <div class="msg err" id="msg" role="alert"></div>
+    <button class="g" style="width:100%">ログイン</button>
+    <p class="note">IDとパスワードは、会社の持ち主（代表）から受け取ってください。</p>
+    <p class="note"><a href="/join.html">招待コードを受け取った人はこちら</a></p>
+  </form>
+</div>
+<script>
+{
+const f=document.getElementById('f'),msg=document.getElementById('msg');
+f.addEventListener('submit',async e=>{e.preventDefault();msg.textContent='';const b=f.querySelector('button');b.disabled=true;
+ try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({loginId:f.loginId.value.trim(),password:f.password.value})});const j=await r.json();
+  if(!r.ok){msg.textContent=j.error||'ログインできませんでした';return}location.href=j.mustChangePw?'/settings.html#password':'/'}
+ catch(err){msg.textContent='サーバーにつながりません。町のサーバーが動いているか確認してください'}finally{b.disabled=false}});
+}
+</script></body></html>
