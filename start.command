@@ -1,4 +1,8 @@
 #!/bin/bash
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [ ! -x "$SCRIPT_DIR/.runtime/node/bin/node" ] && [ -f "$SCRIPT_DIR/install.sh" ]; then
+  exec bash "$SCRIPT_DIR/install.sh"
+fi
 [ -x "$(dirname "$0")/.runtime/node/bin/node" ] && export PATH="$(cd "$(dirname "$0")" && pwd)/.runtime/node/bin:$PATH"
 # ダブルクリックで町のサーバーを起動します。
 # ダウンロードフォルダに新しい ViewHQ-v◯◯.zip があれば、起動する前に自動で上書きします（町のデータはそのまま）。
